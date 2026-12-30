@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>J.A.R.V.I.S. — Asistente Personal HUD</title>
+  <meta name="description" content="Interfaz HUD en tiempo real para el asistente personal modular J.A.R.V.I.S." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/hud.css" />
+</head>
+<body>
+  <canvas id="core-canvas" aria-hidden="true"></canvas>
+
+  <div class="hud-shell">
+    <!-- Barra superior de telemetría -->
+    <header class="hud-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1 id="assistant-title">J.A.R.V.I.S.</h1>
+          <p class="brand-sub" id="model-badge">Inicializando núcleo...</p>
+        </div>
+      </div>
+
+      <div class="clock-cluster">
+        <time id="hud-clock" class="hud-clock">--:--</time>
+        <span id="hud-date" class="hud-date">---</span>
+      </div>
+
+      <div class="header-controls">
+        <div class="status-indicator" id="mode-indicator" data-mode="starting">
+          <span class="status-dot"></span>
+          <span id="mode-label">ARRANCANDO</span>
+        </div>
+
+        <button id="btn-mic" class="icon-btn" title="Activar o pausar micrófono" aria-label="Micrófono">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" x2="12" y1="19" y2="22"/>
+          </svg>
+        </button>
+
+        <button id="btn-mute" class="icon-btn" title="Silenciar voz de Jarvis" aria-label="Silenciar voz">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+        </button>
+
+        <button id="btn-stop" class="icon-btn danger" title="Interrumpir habla" aria-label="Interrumpir">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </button>
+
+        <button id="btn-history" class="icon-btn" title="Historial de conversación" aria-label="Historial">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cuerpo principal HUD (3 columnas) -->
+    <main class="hud-grid">
+      <!-- Panel izquierdo: Agenda y Calendario -->
+      <aside class="hud-panel panel-left">
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>Agenda</h2>
+            <span class="counter" id="agenda-count">0</span>
+          </div>
+
+          <form id="agenda-form" class="quick-add" autocomplete="off">
+            <input id="agenda-input" type="text" placeholder="Añadir tarea rápida..." maxlength="140" />
+            <button type="submit" aria-label="Añadir tarea">+</button>
+          </form>
+
+          <div class="agenda-group">
+            <h3>Hoy</h3>
+            <ul id="agenda-today" class="item-list"></ul>
+          </div>
+
+          <div class="agenda-group">
+            <h3>Próximas</h3>
+            <ul id="agenda-upcoming" class="item-list"></ul>
+          </div>
+
+          <div class="agenda-group">
+            <h3>Sin fecha</h3>
+            <ul id="agenda-undated" class="item-list"></ul>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>Calendario</h2>
+            <span class="meta-tag" id="calendar-status">Sincronizado</span>
+          </div>
+          <ul id="calendar-list" class="event-list"></ul>
+        </section>
+      </aside>
+
+      <!-- Escenario central: Núcleo + Diálogo + Barra de comandos -->
+      <section class="hud-center">
+        <div class="core-spacer" aria-hidden="true"></div>
+
+        <div class="dialogue-stage">
+          <p id="transcript-user" class="transcript-user"></p>
+          <p id="transcript-assistant" class="transcript-assistant">
+            Sistemas en línea. Diga «Jarvis» o escriba una orden abajo.
+          </p>
+        </div>
+
+        <div class="command-dock">
+          <div class="quick-prompts" id="quick-prompts">
+            <button type="button" data-prompt="¿Qué tengo hoy en la agenda?">Agenda hoy</button>
+            <button type="button" data-prompt="Revisa mis últimos correos no leídos">Correos</button>
+            <button type="button" data-prompt="¿Qué eventos tengo en el calendario esta semana?">Calendario</button>
+            <button type="button" data-prompt="Busca en internet las noticias tecnológicas más importantes de hoy">Buscar web</button>
+            <button type="button" data-prompt="Dame el estado actual del sistema">Telemetría</button>
+          </div>
+
+          <form id="chat-form" class="chat-bar" autocomplete="off">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Escribe una orden para Jarvis..."
+              aria-label="Comando para Jarvis"
+            />
+            <button type="submit" id="btn-send" class="send-btn">Enviar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Panel derecho: Integraciones y Telemetría -->
+      <aside class="hud-panel panel-right">
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>Integraciones</h2>
+            <span class="counter" id="plugins-count">0</span>
+          </div>
+          <div id="plugins-list" class="plugins-list"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>Registro de actividad</h2>
+            <span class="meta-tag" id="ws-status">WS</span>
+          </div>
+          <ul id="actions-list" class="actions-list"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Drawer lateral de historial de conversación -->
+  <aside id="history-drawer" class="history-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Conversación</h2>
+      <div class="drawer-actions">
+        <button id="btn-clear-chat" class="text-btn" type="button">Limpiar</button>
+        <button id="btn-close-drawer" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div id="chat-history" class="chat-history"></div>
+  </aside>
+
+  <script src="/static/js/orb.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
